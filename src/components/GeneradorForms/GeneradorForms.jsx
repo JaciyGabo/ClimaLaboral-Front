@@ -1,7 +1,7 @@
 import React, { useState, forwardRef, useImperativeHandle } from 'react';
 import { Plus, X, Edit3, Save, FileText, Building2, Users, ChevronDown, Eye } from 'lucide-react';
 
-const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
+const GeneradorForms = forwardRef(({ onSaveForm, copiedFormData }, ref) => {
   // Datos hardcodeados para empresas y áreas
   const empresasData = [
     {
@@ -60,10 +60,27 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
     setIsSaving(false);
   };
 
-  // Exponer la función resetForm a través de la ref
+  // Función para cargar datos copiados
+  const loadCopiedData = (copiedData) => {
+    if (copiedData) {
+      setFormulario(copiedData.formulario);
+      setPreguntas(copiedData.preguntas);
+      setEditingPregunta(null);
+    }
+  };
+
+  // Exponer funciones a través de la ref
   useImperativeHandle(ref, () => ({
-    resetForm
+    resetForm,
+    loadCopiedData
   }));
+
+  // Efecto para cargar datos copiados cuando cambia la prop
+  React.useEffect(() => {
+    if (copiedFormData) {
+      loadCopiedData(copiedFormData);
+    }
+  }, [copiedFormData]);
 
   const updateFormulario = (field, value) => {
     setFormulario(prev => ({
@@ -86,16 +103,30 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
       texto: '',
       tipo: 'texto',
       requerida: false,
-      opciones: []
+      opciones: [],
+      // Nuevos campos para escala
+      etiquetaMinima: 'Nunca',
+      etiquetaMaxima: 'Siempre'
     };
     setPreguntas([...preguntas, newPregunta]);
     setEditingPregunta(newPregunta.id);
   };
 
   const updatePregunta = (id, field, value) => {
-    setPreguntas(preguntas.map(pregunta =>
-      pregunta.id === id ? { ...pregunta, [field]: value } : pregunta
-    ));
+    setPreguntas(preguntas.map(pregunta => {
+      if (pregunta.id === id) {
+        const updatedPregunta = { ...pregunta, [field]: value };
+        
+        // Si cambia a tipo escala y no tiene etiquetas, agregar valores por defecto
+        if (field === 'tipo' && value === 'escala') {
+          if (!updatedPregunta.etiquetaMinima) updatedPregunta.etiquetaMinima = 'Nunca';
+          if (!updatedPregunta.etiquetaMaxima) updatedPregunta.etiquetaMaxima = 'Siempre';
+        }
+        
+        return updatedPregunta;
+      }
+      return pregunta;
+    }));
   };
 
   const removePregunta = (id) => {
@@ -151,6 +182,15 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
       return;
     }
 
+    // Validar etiquetas de escala
+    const preguntasEscalaInvalidas = preguntas.filter(pregunta => 
+      pregunta.tipo === 'escala' && (!pregunta.etiquetaMinima.trim() || !pregunta.etiquetaMaxima.trim())
+    );
+    if (preguntasEscalaInvalidas.length > 0) {
+      alert('Las preguntas de escala deben tener etiquetas para los valores mínimo y máximo');
+      return;
+    }
+
     setIsSaving(true);
 
     // Simulamos un delay para mostrar el loading
@@ -166,10 +206,13 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
           tipo: pregunta.tipo,
           requerida: pregunta.requerida,
           opciones: pregunta.opciones || null,
+          etiquetaMinima: pregunta.etiquetaMinima || null,
+          etiquetaMaxima: pregunta.etiquetaMaxima || null,
           orden: index + 1
         }))
       };
 
+      // Ya no reseteamos aquí, lo haremos después de confirmar en el modal
       onSaveForm(datosCompletos);
       setIsSaving(false);
     }, 500);
@@ -202,11 +245,16 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
                 <span className="bg-white/20 px-2 py-1 rounded">
                   {pregunta.tipo === 'texto' && 'Texto libre'}
                   {pregunta.tipo === 'opcion_multiple' && 'Opción múltiple'}
-                  {pregunta.tipo === 'escala' && 'Escala numérica'}
+                  {pregunta.tipo === 'escala' && 'Escala numérica (1-5)'}
                   {pregunta.tipo === 'si_no' && 'Sí / No'}
                 </span>
                 {pregunta.requerida && (
                   <span className="text-red-300">Requerida</span>
+                )}
+                {pregunta.tipo === 'escala' && pregunta.etiquetaMinima && pregunta.etiquetaMaxima && (
+                  <span className="text-cyan-300">
+                    1={pregunta.etiquetaMinima} • 5={pregunta.etiquetaMaxima}
+                  </span>
                 )}
               </div>
             </div>
@@ -259,7 +307,7 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
                   <option value="texto">Preguntas abiertas</option>
                   <option value="si_no">Preguntas cerradas</option>
                   <option value="opcion_multiple">Opción múltiple</option>
-                  <option value="escala">Escala numérica (1-10)</option>
+                  <option value="escala">Escala numérica (1-5)</option>
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-600 pointer-events-none" size={20} />
               </div>
@@ -278,7 +326,45 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
             </div>
           </div>
 
-          {(pregunta.tipo === 'opcion_multiple' ) && (
+          {/* Campos de etiquetas para escala */}
+          {pregunta.tipo === 'escala' && (
+            <div className="bg-white/10 p-4 rounded-lg border border-white/20">
+              <label className="block text-sm font-medium text-white mb-3">
+                Etiquetas de la escala (1-5)
+              </label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-white/80 mb-1">
+                    Etiqueta para el valor 1
+                  </label>
+                  <input
+                    type="text"
+                    value={pregunta.etiquetaMinima || ''}
+                    onChange={(e) => updatePregunta(pregunta.id, 'etiquetaMinima', e.target.value)}
+                    placeholder="Ej: Nunca, Muy malo, Nada"
+                    className="w-full p-2 rounded-lg bg-white text-gray-800 border border-gray-300 focus:border-[#FEB703] focus:outline-none text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-white/80 mb-1">
+                    Etiqueta para el valor 5
+                  </label>
+                  <input
+                    type="text"
+                    value={pregunta.etiquetaMaxima || ''}
+                    onChange={(e) => updatePregunta(pregunta.id, 'etiquetaMaxima', e.target.value)}
+                    placeholder="Ej: Siempre, Excelente, Mucho"
+                    className="w-full p-2 rounded-lg bg-white text-gray-800 border border-gray-300 focus:border-[#FEB703] focus:outline-none text-sm"
+                  />
+                </div>
+              </div>
+              <div className="mt-2 text-xs text-white/60">
+                <p>Estas etiquetas ayudarán a los usuarios a entender qué representa cada extremo de la escala.</p>
+              </div>
+            </div>
+          )}
+
+          {(pregunta.tipo === 'opcion_multiple') && (
             <div>
               <label className="block text-sm font-medium text-white mb-2">
                 Opciones de respuesta
@@ -393,26 +479,30 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
           </div>
         )}
 
-
-
         {pregunta.tipo === 'escala' && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-500">1</span>
-            <div className="flex gap-2">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-sm text-gray-600 mb-2">
+              <span className="font-medium">
+                {pregunta.etiquetaMinima || '1'}
+              </span>
+              <span className="font-medium">
+                {pregunta.etiquetaMaxima || '5'}
+              </span>
+            </div>
+            <div className="flex justify-center gap-4">
+              {[1, 2, 3, 4, 5].map((num) => (
                 <label key={num} className="flex flex-col items-center cursor-pointer">
                   <input
                     type="radio"
                     name={`escala_${pregunta.id}`}
                     value={num}
-                    className="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                    className="w-4 h-4 text-blue-600 focus:ring-blue-500 mb-1"
                     disabled
                   />
-                  <span className="text-xs text-gray-500 mt-1">{num}</span>
+                  <span className="text-sm font-medium text-gray-700">{num}</span>
                 </label>
               ))}
             </div>
-            <span className="text-sm text-gray-500">10</span>
           </div>
         )}
       </div>
