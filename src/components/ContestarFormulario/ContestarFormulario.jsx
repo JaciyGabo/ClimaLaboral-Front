@@ -84,7 +84,6 @@ const ContestarFormulario = ({
       setUltimoGuardado(new Date());
       
       if (!autoGuardado) {
-        // Mostrar mensaje de éxito solo si no es auto-guardado
         setTimeout(() => {
           alert('Borrador guardado exitosamente');
         }, 100);
@@ -118,7 +117,6 @@ const ContestarFormulario = ({
     try {
       await onSubmitResponse(datosParaEnviar);
       alert('¡Cuestionario enviado exitosamente!');
-      // Limpiar respuestas después del envío
       setRespuestas({});
       setMostrarResumen(false);
     } catch (error) {
@@ -153,6 +151,7 @@ const ContestarFormulario = ({
           )}
         </div>
 
+        {/* ✅ PREGUNTA ABIERTA - CORRECTO */}
         {pregunta.type === 'open' && (
           <textarea
             value={respuesta}
@@ -165,6 +164,7 @@ const ContestarFormulario = ({
           />
         )}
 
+        {/* ✅ PREGUNTA CERRADA (SÍ/NO) - CORRECTO */}
         {pregunta.type === 'closed' && (
           <div className="space-y-3">
             {['Sí', 'No'].map((opcion) => (
@@ -183,7 +183,8 @@ const ContestarFormulario = ({
           </div>
         )}
 
-        {pregunta.type === 'multiple' && (
+        {/* ✅ PREGUNTA MÚLTIPLE - CORREGIDO */}
+        {pregunta.type === 'multiple' && pregunta.options && (
           <div className="space-y-3">
             {pregunta.options.map((opcion, idx) => (
               <label key={idx} className="flex items-center gap-3 cursor-pointer">
@@ -196,41 +197,59 @@ const ContestarFormulario = ({
                   className="w-5 h-5 text-orange-500 border-2 border-gray-300 focus:ring-2 focus:ring-orange-400"
                 />
                 <span className="text-gray-700 text-lg">
-                  {opcion || `Opción ${String.fromCharCode(65 + idx)}`}
+                  {opcion}
                 </span>
               </label>
             ))}
           </div>
         )}
 
+        {/* ✅ PREGUNTA DE ESCALA - COMPLETAMENTE CORREGIDO */}
         {pregunta.type === 'rating' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">
-                {pregunta.options.minLabel || 'Mínimo'}
-              </span>
-              <span className="text-sm text-gray-600">
-                {pregunta.options.maxLabel || 'Máximo'}
-              </span>
+            {/* Mostrar etiquetas solo si existen */}
+            {(pregunta.etiquetaMinima || pregunta.etiquetaMaxima) && (
+              <div className="flex items-center justify-between text-sm text-gray-600 font-medium">
+                <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full">
+                  1 - {pregunta.etiquetaMinima || 'Mínimo'}
+                </span>
+                <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full">
+                  5 - {pregunta.etiquetaMaxima || 'Máximo'}
+                </span>
+              </div>
+            )}
+            
+            {/* Escala siempre de 1 a 5 */}
+            <div className="flex justify-center gap-3">
+              {[1, 2, 3, 4, 5].map((valor) => (
+                <button
+                  key={valor}
+                  onClick={() => actualizarRespuesta(pregunta.id, valor)}
+                  className={`w-14 h-14 rounded-xl border-2 font-bold text-lg transition-all transform hover:scale-105 ${
+                    respuesta === valor
+                      ? 'bg-orange-500 text-white border-orange-500 shadow-lg scale-105'
+                      : 'bg-white text-gray-700 border-gray-300 hover:border-orange-400 hover:bg-orange-50'
+                  }`}
+                >
+                  {valor}
+                </button>
+              ))}
             </div>
-            <div className="flex justify-center gap-2">
-              {Array.from({ length: pregunta.options.max - pregunta.options.min + 1 }, (_, i) => {
-                const valor = pregunta.options.min + i;
-                return (
-                  <button
-                    key={valor}
-                    onClick={() => actualizarRespuesta(pregunta.id, valor)}
-                    className={`w-12 h-12 rounded-xl border-2 font-semibold transition-all transform hover:scale-105 ${
-                      respuesta === valor
-                        ? 'bg-orange-500 text-white border-orange-500 shadow-lg'
-                        : 'bg-white text-gray-700 border-gray-300 hover:border-orange-400'
-                    }`}
-                  >
-                    {valor}
-                  </button>
-                );
-              })}
-            </div>
+            
+            {/* Mostrar etiqueta de la opción seleccionada */}
+            {respuesta && (pregunta.etiquetaMinima || pregunta.etiquetaMaxima) && (
+              <div className="text-center">
+                <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-800 px-4 py-2 rounded-lg">
+                  <span className="font-semibold">Seleccionado: {respuesta}</span>
+                  {respuesta === 1 && pregunta.etiquetaMinima && (
+                    <span>({pregunta.etiquetaMinima})</span>
+                  )}
+                  {respuesta === 5 && pregunta.etiquetaMaxima && (
+                    <span>({pregunta.etiquetaMaxima})</span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -239,7 +258,10 @@ const ContestarFormulario = ({
 
   const renderResumen = () => {
     const totalPreguntas = cuestionario.questions.length;
-    const preguntasRespondidas = Object.keys(respuestas).length;
+    const preguntasRespondidas = Object.keys(respuestas).filter(key => {
+      const valor = respuestas[key];
+      return valor !== '' && valor !== null && valor !== undefined;
+    }).length;
     const preguntasObligatorias = cuestionario.questions.filter(q => q.required).length;
     const preguntasObligatoriasRespondidas = cuestionario.questions.filter(q => 
       q.required && respuestas[q.id] && respuestas[q.id] !== ''
@@ -266,7 +288,7 @@ const ContestarFormulario = ({
 
         {cuestionario.questions.map((pregunta, index) => {
           const respuesta = respuestas[pregunta.id];
-          const respondida = respuesta && respuesta !== '';
+          const respondida = respuesta !== '' && respuesta !== null && respuesta !== undefined;
           
           return (
             <div key={pregunta.id} className={`p-4 rounded-xl border-l-4 ${
@@ -282,7 +304,22 @@ const ContestarFormulario = ({
               
               {respondida ? (
                 <div className="text-gray-700 bg-white p-3 rounded-lg">
-                  <strong>Respuesta:</strong> {respuesta}
+                  <strong>Respuesta:</strong> 
+                  {/* ✅ MEJORAR VISUALIZACIÓN DE RESPUESTAS */}
+                  {pregunta.type === 'rating' ? (
+                    <span className="ml-2">
+                      {respuesta}/5
+                      {pregunta.etiquetaMinima && pregunta.etiquetaMaxima && (
+                        <span className="text-gray-500 ml-2">
+                          ({respuesta === 1 ? pregunta.etiquetaMinima : 
+                            respuesta === 5 ? pregunta.etiquetaMaxima : 
+                            `Entre ${pregunta.etiquetaMinima} y ${pregunta.etiquetaMaxima}`})
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="ml-2">{respuesta}</span>
+                  )}
                 </div>
               ) : (
                 <div className="text-gray-500 italic">
@@ -343,6 +380,12 @@ const ContestarFormulario = ({
             <p className="text-white/80">
               {cuestionario.questions.length} pregunta{cuestionario.questions.length !== 1 ? 's' : ''}
             </p>
+            {/* ✅ AGREGAR DESCRIPCIÓN SI EXISTE */}
+            {cuestionario.descripcion && (
+              <p className="text-white/70 text-sm mt-1">
+                {cuestionario.descripcion}
+              </p>
+            )}
           </div>
           
           {ultimoGuardado && (

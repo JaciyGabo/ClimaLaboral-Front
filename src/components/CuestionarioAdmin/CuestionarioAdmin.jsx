@@ -304,7 +304,7 @@ const CuestionarioAdmin = () => {
               { id: 'q7-1',  title: 'Sexo', type: 'multiple', required: true,
                 options: ['Masculino', 'Femenino'] },
           
-              { id: 'q7-2',  title: 'Edad en años (rango)', type: 'multiple', required: true,
+              { id: 'q7-2',  title: 'Edad en años', type: 'multiple', required: true,
                 options: ['15-19','20-24','25-29','30-34','35-39','40-44','45-49','50-54','55-59','60-64','65-69','70 o más'] },
           
               { id: 'q7-3',  title: 'Estado civil', type: 'multiple', required: true,
@@ -652,7 +652,7 @@ const CuestionarioAdmin = () => {
 
     return (
         <div className="relative min-h-screen w-full overflow-hidden bg-gradient-to-t from-cyan-200 to-white">
-            <div className="flex flex-col lg:flex-row gap-6 p-4 lg:p-6">
+            <div className="flex mx-2 flex-col lg:flex-row gap-6 p-4 lg:p-6">
                 {/* Generador de formularios - Se muestra primero en móvil */}
                 <div className="w-full lg:flex-1 order-1 lg:order-2" data-generator="true">
                     <div className="bg-[#219EBC] backdrop-blur-lg rounded-3xl p-6 lg:p-8 shadow-2xl border border-white/20">
