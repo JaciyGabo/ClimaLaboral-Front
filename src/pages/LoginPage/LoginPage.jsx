@@ -10,36 +10,53 @@ export default function LoginPage() {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
-
   });
 
   const handleInputChange = (e) => {
-    setError(''); // limpia error anterior si todo está bien
+    setError('');
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const { email, password } = formData;
     if (!email.trim() || !password.trim()) {
-      setError("Por favor, completa todos los campos.");
+      setError('Por favor, completa todos los campos.');
       return;
     }
     if (!/\S+@\S+\.\S+/.test(email)) {
       setError('Por favor, ingresa un correo electrónico válido.');
       return;
     }
-    if (email === "jacielquiroga70@gmail.com" && password === "123") {
-      navigate('/formularios');
-      return;
-    }else if(email === "jaciel007@hotmail.es" && password === "123"){
-      navigate('/empresas');
-      return;
-    }else{
-      setError("Credenciales incorrectas.");
+
+    try {
+      const response = await fetch('http://localhost:3000/api/usuarios/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, contrasena: password }),
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        // Guardar token y datos del usuario en localStorage
+        localStorage.setItem('authToken', data.token);
+        localStorage.setItem('userData', JSON.stringify(data.usuario));
+        // Redirigir según tipo_usuario
+        if (data.usuario?.tipo_usuario === 'Líder de Empresa') {
+          navigate('/empresas');
+        } else if (data.usuario?.tipo_usuario === 'Líder de Formulario') {
+          navigate('/formularios');
+        } else {
+          navigate('/');
+        }
+      } else {
+        setError(data.error || 'Credenciales incorrectas.');
+      }
+    } catch (err) {
+      setError('Error de conexión con el servidor.');
     }
   };
 
@@ -64,7 +81,7 @@ export default function LoginPage() {
 
           <div className="space-y-4 !text-center">
             <div className="flex items-center space-x-3">
-              <div className="w-2 h-2 rounded-full " style={{ backgroundColor: '#FEB703' }}></div>
+              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: '#FEB703' }}></div>
               <span>Medición integral del ambiente laboral</span>
             </div>
             <div className="flex items-center space-x-3">
@@ -93,66 +110,63 @@ export default function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
-  <div>
-    <label className="block text-sm font-medium mb-2" style={{ color: '#023047' }}>
-      Nombre de Usuario o Correo Electrónico
-    </label>
-    <div className="relative">
-      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-      <input
-        type="email"
-        name="email"
-        value={formData.email}
-        onChange={handleInputChange}
-        className="w-full pl-10 pr-4 py-3 border text-gray-600 border-gray-300 rounded-xl focus:outline-none focus:ring-2 transition-colors"
-        placeholder="correo@empresa.com"
-        required
-      />
-    </div>
-  </div>
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: '#023047' }}>
+                  Nombre de Usuario o Correo Electrónico
+                </label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    className="w-full pl-10 pr-4 py-3 border text-gray-600 border-gray-300 rounded-xl focus:outline-none focus:ring-2 transition-colors"
+                    placeholder="correo@empresa.com"
+                    required
+                  />
+                </div>
+              </div>
 
-  <div>
-    <label className="block text-sm font-medium mb-2" style={{ color: '#023047' }}>
-      Contraseña
-    </label>
-    <div className="relative">
-      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-      <input
-        type={showPassword ? "text" : "password"}
-        name="password"
-        value={formData.password}
-        onChange={handleInputChange}
-        className="w-full pl-10 pr-12 py-3 border text-gray-600 border-gray-300 rounded-xl focus:outline-none focus:ring-2 transition-colors"
-        placeholder="Contraseña segura"
-        required
-      />
-      <button
-        type="button"
-        onClick={() => setShowPassword(!showPassword)}
-        className="absolute !rounded-full !bg-white right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-      >
-        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-      </button>
-    </div>
-  </div>
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: '#023047' }}>
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    className="w-full pl-10 pr-12 py-3 border text-gray-600 border-gray-300 rounded-xl focus:outline-none focus:ring-2 transition-colors"
+                    placeholder="Contraseña segura"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute !rounded-full !bg-white right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+              </div>
 
-  {error && (
-    <div className="text-red-500 text-sm text-center font-medium">
-      {error}
-    </div>
-  )}
+              {error && (
+                <div className="text-red-500 text-sm text-center font-medium">
+                  {error}
+                </div>
+              )}
 
-  <button
-    type="submit"
-    className="w-full py-3 px-4 rounded-lg font-medium text-white transition-colors duration-200 hover:opacity-90"
-    style={{ backgroundColor: '#FEB703' }}
-  >
-    Iniciar Sesión
-  </button>
-</form>
-
-
-
+              <button
+                type="submit"
+                className="w-full py-3 px-4 rounded-lg font-medium text-white transition-colors duration-200 hover:opacity-90"
+                style={{ backgroundColor: '#FEB703' }}
+              >
+                Iniciar Sesión
+              </button>
+            </form>
 
             <div className="mt-6 pt-6 border-t border-gray-200 text-center">
               <p className="text-xs text-gray-500">
@@ -162,7 +176,6 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
-
     </div>
   );
 }

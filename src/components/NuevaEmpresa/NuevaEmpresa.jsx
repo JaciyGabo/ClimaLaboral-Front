@@ -4,18 +4,16 @@ import { Plus, X, Edit3, Save, Building2, Users, User, Eye, EyeOff } from 'lucid
 const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
   const [empresa, setEmpresa] = useState({
     nombre: '',
-    descripcion: ''
+    descripcion: '',
   });
 
   const [areas, setAreas] = useState([]);
   const [editingArea, setEditingArea] = useState(null);
-  
-  const [liderEmpresa, setLiderEmpresa] = useState({
+  const [lider, setLider] = useState({
     nombre: '',
     email: '',
-    contrasena: ''
+    contrasena: '',
   });
-
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -23,13 +21,13 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
   const resetForm = () => {
     setEmpresa({
       nombre: '',
-      descripcion: ''
+      descripcion: '',
     });
     setAreas([]);
-    setLiderEmpresa({
+    setLider({
       nombre: '',
       email: '',
-      contrasena: ''
+      contrasena: '',
     });
     setEditingArea(null);
     setShowPassword(false);
@@ -38,7 +36,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
 
   // Exponer la función resetForm a través de la ref
   useImperativeHandle(ref, () => ({
-    resetForm
+    resetForm,
   }));
 
   const generateSecurePassword = () => {
@@ -48,37 +46,37 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
     for (let i = 0; i < length; i++) {
       password += charset.charAt(Math.floor(Math.random() * charset.length));
     }
-    setLiderEmpresa(prev => ({ ...prev, contrasena: password }));
+    setLider(prev => ({ ...prev, contrasena: password }));
   };
 
   const updateEmpresa = (field, value) => {
     setEmpresa(prev => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
   };
 
   const updateLider = (field, value) => {
-    setLiderEmpresa(prev => ({
+    setLider(prev => ({
       ...prev,
-      [field]: value
+      [field]: value,
     }));
-  };
-
-  const addArea = () => {
-    const newArea = {
-      id: Date.now(),
-      nombre: '',
-      descripcion: ''
-    };
-    setAreas([...areas, newArea]);
-    setEditingArea(newArea.id);
   };
 
   const updateArea = (id, field, value) => {
     setAreas(areas.map(area =>
       area.id === id ? { ...area, [field]: value } : area
     ));
+  };
+
+  const addArea = () => {
+    const newArea = {
+      id: Date.now(),
+      nombre: '',
+      descripcion: '',
+    };
+    setAreas([...areas, newArea]);
+    setEditingArea(newArea.id);
   };
 
   const removeArea = (id) => {
@@ -94,17 +92,17 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
       return;
     }
 
-    if (!liderEmpresa.nombre.trim()) {
+    if (!lider.nombre.trim()) {
       alert('Por favor, ingresa el nombre del líder de la empresa');
       return;
     }
 
-    if (!liderEmpresa.email.trim()) {
+    if (!lider.email.trim()) {
       alert('Por favor, ingresa el email del líder de la empresa');
       return;
     }
 
-    if (!liderEmpresa.contrasena.trim()) {
+    if (!lider.contrasena.trim()) {
       alert('Por favor, genera una contraseña para el líder');
       return;
     }
@@ -127,22 +125,19 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
       const datosCompletos = {
         empresa: {
           ...empresa,
-          activo: true
+          activo: true,
         },
         areas: areas.map(area => ({
           nombre: area.nombre,
-          descripcion: area.descripcion || null
+          descripcion: area.descripcion || null,
         })),
         lider: {
-          nombre: liderEmpresa.nombre,
-          email: liderEmpresa.email,
-          contrasena: liderEmpresa.contrasena,
-          tipo_usuario: 'lider_empresa',
-          activo: true
-        }
+          nombre: lider.nombre,
+          email: lider.email,
+          contrasena: lider.contrasena,
+        },
       };
 
-      // Ya no reseteamos aquí, lo haremos después de confirmar en el modal
       onSaveCompany(datosCompletos);
       setIsSaving(false);
     }, 500);
@@ -164,13 +159,13 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
             <div className="flex gap-2">
               <button
                 onClick={() => setEditingArea(area.id)}
-                className="p-2 !bg-white  text-blue-300 hover:!bg-blue-200 !rounded-full transition-colors"
+                className="p-2 !bg-white text-blue-300 hover:!bg-blue-200 !rounded-full transition-colors"
               >
                 <Edit3 size={20} strokeWidth={3} />
               </button>
               <button
                 onClick={() => removeArea(area.id)}
-                className="p-2 !bg-white  text-red-300 hover:!bg-red-200 !rounded-full transition-colors"
+                className="p-2 !bg-white text-red-300 hover:!bg-red-200 !rounded-full transition-colors"
               >
                 <X size={20} strokeWidth={4} />
               </button>
@@ -235,7 +230,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
       {/* Información de la Empresa */}
       <div className="p-6 rounded-xl shadow-lg bg-white/10 backdrop-blur-lg border border-white/30">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-white">
-          <Building2 size={24} className='text-[#FEB703]' />
+          <Building2 size={24} className="text-[#FEB703]" />
           Información de la Empresa
         </h2>
 
@@ -272,7 +267,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
       <div className="rounded-xl shadow-lg bg-white/10 backdrop-blur-lg border border-white/30">
         <div className="flex items-center justify-between p-6">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <Users size={24} strokeWidth={2} className='text-[#FEB703]' />
+            <Users size={24} strokeWidth={2} className="text-[#FEB703]" />
             Áreas de la Empresa
           </h2>
           <button
@@ -280,17 +275,14 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
             className="flex items-center gap-2 p-3 !bg-white/10 !rounded-full hover:bg-white/20 hover:scale-105 transition-all duration-200 group text-white focus:!outline-none"
           >
             <Plus size={20} strokeWidth={4} className="group-hover:scale-110 transition-transform text-orange-400" />
-          
           </button>
         </div>
 
         <div className="px-6 pb-6 space-y-4">
           {areas.map((area) => (
-            <div key={area.id}>
-              {renderAreaEditor(area)}
-            </div>
+            <div key={area.id}>{renderAreaEditor(area)}</div>
           ))}
-          
+
           {areas.length === 0 && (
             <div className="text-center py-8 text-white/70">
               <Users size={48} className="mx-auto mb-2 opacity-50" />
@@ -304,7 +296,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
       {/* Información del Líder de la Empresa */}
       <div className="p-6 rounded-xl shadow-lg bg-white/10 backdrop-blur-lg border border-white/30">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-white">
-          <User size={24} strokeWidth={3} className='text-[#FEB703]' />
+          <User size={24} strokeWidth={3} className="text-[#FEB703]" />
           Líder de la Empresa
         </h2>
 
@@ -315,7 +307,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
             </label>
             <input
               type="text"
-              value={liderEmpresa.nombre}
+              value={lider.nombre}
               onChange={(e) => updateLider('nombre', e.target.value)}
               placeholder="Nombre completo del líder de la empresa"
               className="w-full p-3 rounded-xl bg-white text-gray-800 border-2 border-[#FEB703] focus:border-[#FB8600] focus:outline-none transition-colors"
@@ -328,7 +320,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
             </label>
             <input
               type="email"
-              value={liderEmpresa.email}
+              value={lider.email}
               onChange={(e) => updateLider('email', e.target.value)}
               placeholder="correo@empresa.com"
               className="w-full p-3 rounded-xl bg-white text-gray-800 border-2 border-[#FEB703] focus:border-[#FB8600] focus:outline-none transition-colors"
@@ -343,7 +335,7 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
               <div className="relative flex-1">
                 <input
                   type={showPassword ? "text" : "password"}
-                  value={liderEmpresa.contrasena}
+                  value={lider.contrasena}
                   onChange={(e) => updateLider('contrasena', e.target.value)}
                   placeholder="Contraseña para acceso al sistema"
                   className="w-full p-3 pr-10 rounded-xl bg-white text-gray-800 border-2 border-[#FEB703] focus:border-[#FB8600] focus:outline-none transition-colors"
@@ -351,9 +343,13 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:!border-transparent  hover:bg-transparent !bg-transparent focus:!outline-none"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:!border-transparent hover:bg-transparent !bg-transparent focus:!outline-none"
                 >
-                  {showPassword ? <EyeOff size={18} strokeWidth={2.5} className='text-[#FEB703] hover:!text-orange-500 !transition-colors' /> : <Eye size={18} strokeWidth={2.5} className='text-[#FEB703] hover:!text-orange-500 !transition-colors' />}
+                  {showPassword ? (
+                    <EyeOff size={18} strokeWidth={2.5} className="text-[#FEB703] hover:!text-orange-500 !transition-colors" />
+                  ) : (
+                    <Eye size={18} strokeWidth={2.5} className="text-[#FEB703] hover:!text-orange-500 !transition-colors" />
+                  )}
                 </button>
               </div>
               <button
@@ -377,12 +373,12 @@ const NuevaEmpresa = forwardRef(({ onSaveCompany }, ref) => {
           <div className="text-white">
             <h3 className="text-lg font-semibold">¿Listo para registrar la empresa?</h3>
             <p className="text-white/80 text-sm">
-              {empresa.nombre ? `"${empresa.nombre}"` : 'Empresa'}  {areas.length} área{areas.length !== 1 ? 's' : ''} • 1 líder
+              {empresa.nombre ? `"${empresa.nombre}"` : 'Empresa'} {areas.length} área{areas.length !== 1 ? 's' : ''} • 1 líder
             </p>
           </div>
           <button
             onClick={handleSaveCompany}
-            disabled={isSaving || !empresa.nombre.trim() || !liderEmpresa.nombre.trim() || !liderEmpresa.email.trim() || !liderEmpresa.contrasena.trim() || areas.length === 0}
+            disabled={isSaving || !empresa.nombre.trim() || !lider.nombre.trim() || !lider.email.trim() || !lider.contrasena.trim() || areas.length === 0}
             className="flex items-center gap-2 px-6 py-3 !bg-white text-green-600 !rounded-xl font-semibold hover:!bg-gray-100 !transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSaving ? (

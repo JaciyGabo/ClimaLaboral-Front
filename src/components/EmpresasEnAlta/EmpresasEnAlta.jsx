@@ -42,7 +42,7 @@ const EmpresasEnAlta = ({ companies, onDeleteCompany }) => {
               <div className="flex items-center gap-2 ml-2">
                 <button
                   onClick={() => toggleExpanded(company.id)}
-                  className="text-cyan-400 hover:text-cyan-600 hover:bg-white/20 !rounded-full !transition-colors "
+                  className="text-cyan-400 !bg-white hover:text-cyan-600 hover:bg-white/20 !rounded-full !transition-colors "
 
                   title="Ver detalles"
                 >
@@ -53,7 +53,7 @@ const EmpresasEnAlta = ({ companies, onDeleteCompany }) => {
                 </button>
                 <button
                   onClick={() => onDeleteCompany(company.id)}
-                  className="p-2 text-red-400 hover:text-red-600 hover:bg-red-500 !rounded-full !transition-colors"
+                  className="p-2 !bg-white text-red-400 hover:text-red-600 hover:bg-red-500 !rounded-full !transition-colors"
                   title="Eliminar empresa"
                 >
                   <Trash2 size={24} strokeWidth={2.5} />

@@ -1,83 +1,71 @@
-import React, { useState, forwardRef, useImperativeHandle } from 'react';
-import { Plus, X, Edit3, Save, FileText, Building2, Users, ChevronDown, Eye } from 'lucide-react';
+import React, { useState, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { Plus, X, Edit3, Save, FileText, Building2, Users, ChevronDown, Eye, ArrowLeft } from 'lucide-react';
+import { fetchEmpresas, fetchUsuarioByEmail, saveFormulario } from '../../services/formServices';
 
 const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
-  // Datos hardcodeados para empresas y áreas
-  const empresasData = [
-    {
-      id: 1,
-      nombre: "TechCorp Solutions",
-      areas: [
-        { id: 1, nombre: "Recursos Humanos" },
-        { id: 2, nombre: "Desarrollo" },
-        { id: 3, nombre: "Marketing" },
-        { id: 4, nombre: "Ventas" }
-      ]
-    },
-    {
-      id: 2,
-      nombre: "InnovateXYZ",
-      areas: [
-        { id: 5, nombre: "Operaciones" },
-        { id: 6, nombre: "Finanzas" },
-        { id: 7, nombre: "Logística" },
-        { id: 8, nombre: "Calidad" }
-      ]
-    },
-    {
-      id: 3,
-      nombre: "GlobalTech Industries",
-      areas: [
-        { id: 9, nombre: "Investigación y Desarrollo" },
-        { id: 10, nombre: "Producción" },
-        { id: 11, nombre: "Control de Calidad" },
-        { id: 12, nombre: "Mantenimiento" }
-      ]
-    }
-  ];
-
   const [formulario, setFormulario] = useState({
     titulo: '',
     descripcion: '',
     empresaId: '',
-    areaId: ''
+    areaId: '',
   });
-
   const [preguntas, setPreguntas] = useState([]);
   const [editingPregunta, setEditingPregunta] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [empresas, setEmpresas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [saveError, setSaveError] = useState(null);
 
-  // Función para resetear el formulario
+  // Fetch companies on mount
+  useEffect(() => {
+    const loadEmpresas = async () => {
+      try {
+        setLoading(true);
+        const userData = JSON.parse(localStorage.getItem('userData'));
+        if (!userData) {
+          throw new Error('No se encontró userData en localStorage');
+        }
+        const empresasData = await fetchEmpresas(userData);
+        setEmpresas(empresasData);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadEmpresas();
+  }, []);
+
   const resetForm = () => {
+    console.log('Restableciendo formulario');
     setFormulario({
       titulo: '',
       descripcion: '',
       empresaId: '',
-      areaId: ''
+      areaId: '',
     });
     setPreguntas([]);
     setEditingPregunta(null);
     setIsSaving(false);
+    setShowPreview(false);
+    setSaveError(null);
   };
 
-  // Exponer la función resetForm a través de la ref
   useImperativeHandle(ref, () => ({
-    resetForm
+    resetForm,
   }));
 
   const updateFormulario = (field, value) => {
-    setFormulario(prev => ({
-      ...prev,
-      [field]: value
-    }));
-
-    // Si cambia la empresa, resetear el área
-    if (field === 'empresaId') {
-      setFormulario(prev => ({
-        ...prev,
-        areaId: ''
-      }));
-    }
+    console.log(`Actualizando formulario: ${field} = ${value}`);
+    setFormulario((prev) => {
+      const updated = { ...prev, [field]: value };
+      if (field === 'empresaId') {
+        updated.areaId = '';
+      }
+      return updated;
+    });
   };
 
   const addPregunta = () => {
@@ -86,97 +74,154 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
       texto: '',
       tipo: 'texto',
       requerida: false,
-      opciones: []
+      opciones: [],
     };
     setPreguntas([...preguntas, newPregunta]);
     setEditingPregunta(newPregunta.id);
   };
 
   const updatePregunta = (id, field, value) => {
-    setPreguntas(preguntas.map(pregunta =>
+    setPreguntas(preguntas.map((pregunta) =>
       pregunta.id === id ? { ...pregunta, [field]: value } : pregunta
     ));
   };
 
   const removePregunta = (id) => {
-    setPreguntas(preguntas.filter(pregunta => pregunta.id !== id));
+    setPreguntas(preguntas.filter((pregunta) => pregunta.id !== id));
     if (editingPregunta === id) {
       setEditingPregunta(null);
     }
   };
 
   const addOpcion = (preguntaId) => {
-    const pregunta = preguntas.find(p => p.id === preguntaId);
+    const pregunta = preguntas.find((p) => p.id === preguntaId);
     const nuevasOpciones = [...(pregunta.opciones || []), `Opción ${(pregunta.opciones?.length || 0) + 1}`];
     updatePregunta(preguntaId, 'opciones', nuevasOpciones);
   };
 
   const updateOpcion = (preguntaId, index, value) => {
-    const pregunta = preguntas.find(p => p.id === preguntaId);
+    const pregunta = preguntas.find((p) => p.id === preguntaId);
     const nuevasOpciones = [...(pregunta.opciones || [])];
     nuevasOpciones[index] = value;
     updatePregunta(preguntaId, 'opciones', nuevasOpciones);
   };
 
   const removeOpcion = (preguntaId, index) => {
-    const pregunta = preguntas.find(p => p.id === preguntaId);
+    const pregunta = preguntas.find((p) => p.id === preguntaId);
     const nuevasOpciones = (pregunta.opciones || []).filter((_, i) => i !== index);
     updatePregunta(preguntaId, 'opciones', nuevasOpciones);
   };
 
-  const handleSaveForm = async () => {
-    if (!formulario.titulo.trim()) {
-      alert('Por favor, ingresa el título del formulario');
+  const handleShowPreview = () => {
+    if (!formulario.titulo.trim() || !formulario.empresaId || !formulario.areaId || preguntas.length === 0) {
+      setSaveError('Por favor, completa todos los campos requeridos y agrega al menos una pregunta');
       return;
     }
+    setSaveError(null);
+    setShowPreview(true);
+  };
 
-    if (!formulario.empresaId) {
-      alert('Por favor, selecciona una empresa');
-      return;
-    }
+  const handleConfirmForm = async () => {
+    try {
+      setIsSaving(true);
+      console.log('Iniciando handleConfirmForm, formulario:', formulario);
 
-    if (!formulario.areaId) {
-      alert('Por favor, selecciona un área');
-      return;
-    }
+      const userData = JSON.parse(localStorage.getItem('userData'));
+      if (!userData || !userData.id_usuario) {
+        throw new Error('Usuario no autenticado. Por favor, inicia sesión.');
+      }
 
-    if (preguntas.length === 0) {
-      alert('Por favor, agrega al menos una pregunta al formulario');
-      return;
-    }
+      // Obtener datos de la empresa
+      const empresa = empresas.find((e) => e.id_empresa.toString() === formulario.empresaId);
+      if (!empresa) {
+        throw new Error('Empresa no encontrada para empresaId: ' + formulario.empresaId);
+      }
+      console.log('Empresa seleccionada:', empresa);
 
-    const preguntasInvalidas = preguntas.filter(pregunta => !pregunta.texto.trim());
-    if (preguntasInvalidas.length > 0) {
-      alert('Todas las preguntas deben tener texto');
-      return;
-    }
+      // Verificar email_lider
+      if (!empresa.email_lider) {
+        throw new Error('La empresa seleccionada no tiene un email_lider definido');
+      }
 
-    setIsSaving(true);
+      // Obtener id_usuario_lider
+      const liderData = await fetchUsuarioByEmail(empresa.email_lider, userData);
+      const id_usuario_lider = liderData.id_usuario;
+      if (!id_usuario_lider) {
+        throw new Error(`No se encontró un usuario con el email "${empresa.email_lider}"`);
+      }
+      console.log('id_usuario_lider:', id_usuario_lider);
 
-    // Simulamos un delay para mostrar el loading
-    setTimeout(() => {
-      const datosCompletos = {
+      // Obtener areaNombre
+      const area = empresa.areas.find((a) => a.id_area.toString() === formulario.areaId);
+      if (!area) {
+        throw new Error('Área no encontrada para areaId: ' + formulario.areaId);
+      }
+      console.log('Área seleccionada:', area);
+
+      // Preparar datos para la API
+      const datosParaAPI = {
         formulario: {
-          ...formulario,
-          activo: true,
-          fechaCreacion: new Date().toISOString()
+          titulo: formulario.titulo,
+          descripcion: formulario.descripcion,
+          id_usuario_creador: userData.id_usuario,
         },
-        preguntas: preguntas.map((pregunta, index) => ({
-          texto: pregunta.texto,
-          tipo: pregunta.tipo,
-          requerida: pregunta.requerida,
-          opciones: pregunta.opciones || null,
-          orden: index + 1
-        }))
+        preguntas: preguntas.map((p, index) => ({
+          texto: p.texto,
+          tipo: p.tipo,
+          opciones: p.opciones,
+          requerida: p.requerida,
+          orden: index + 1,
+        })),
+        envio: {
+          id_area: formulario.areaId,
+          id_usuario_lider,
+          metodo_envio: 'email',
+        },
       };
 
-      onSaveForm(datosCompletos);
+      const savedForm = await saveFormulario(datosParaAPI);
+
+      // Preparar datos para onSaveForm
+      const formData = {
+        formulario: {
+          id: savedForm.id_formulario,
+          titulo: savedForm.titulo,
+          descripcion: savedForm.descripcion,
+          empresaId: formulario.empresaId,
+          areaId: formulario.areaId,
+          empresaNombre: empresa.nombre,
+          areaNombre: area.nombre,
+        },
+        preguntas: savedForm.preguntas.map((p, index) => ({
+          id: p.id_pregunta,
+          texto: p.texto_pregunta,
+          tipo: p.tipo_respuesta,
+          requerida: p.requerida,
+          opciones: p.opciones ? JSON.parse(p.opciones) : null,
+          orden: index + 1,
+        })),
+      };
+
+      console.log('Enviando a onSaveForm:', formData);
+      onSaveForm(formData);
+
+      // Resetear formulario y cerrar vista previa
+      resetForm();
+    } catch (err) {
+      console.error('Error en handleConfirmForm:', err);
+      setSaveError('Error: ' + err.message);
+    } finally {
       setIsSaving(false);
-    }, 500);
+    }
+  };
+
+  const closePreview = () => {
+    setShowPreview(false);
+    setSaveError(null);
   };
 
   const getEmpresaSeleccionada = () => {
-    return empresasData.find(empresa => empresa.id.toString() === formulario.empresaId);
+    return empresas.find((empresa) => empresa.id_empresa.toString() === formulario.empresaId) || null;
   };
 
   const getAreasDisponibles = () => {
@@ -185,8 +230,7 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
   };
 
   const getAreaSeleccionada = () => {
-    const areas = getAreasDisponibles();
-    return areas.find(area => area.id.toString() === formulario.areaId);
+    return getAreasDisponibles().find((area) => area.id_area.toString() === formulario.areaId) || null;
   };
 
   const renderPreguntaEditor = (pregunta) => {
@@ -201,10 +245,10 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
               <div className="flex items-center gap-4 text-sm text-white/70">
                 <span className="bg-white/20 px-2 py-1 rounded">
                   {pregunta.tipo === 'texto' && 'Texto libre'}
+                  {pregunta.tipo === 'si_no' && 'Sí / No'}
                   {pregunta.tipo === 'opcion_multiple' && 'Opción múltiple'}
                   {pregunta.tipo === 'checkbox' && 'Casillas de verificación'}
                   {pregunta.tipo === 'escala' && 'Escala numérica'}
-                  {pregunta.tipo === 'si_no' && 'Sí / No'}
                 </span>
                 {pregunta.requerida && (
                   <span className="text-red-300">Requerida</span>
@@ -258,9 +302,10 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
                   className="w-full p-3 rounded-xl bg-white text-gray-800 border-2 border-[#FEB703] focus:border-[#FB8600] focus:outline-none transition-colors appearance-none pr-10"
                 >
                   <option value="texto">Preguntas abiertas</option>
-                  <option value="si_no">Preguntas cerradas</option>
+                  <option value="si_no">Preguntas cerradas (Sí/No)</option>
                   <option value="opcion_multiple">Opción múltiple</option>
                   <option value="escala">Escala numérica (1-10)</option>
+                  <option value="checkbox">Casillas de verificación</option>
                 </select>
                 <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-600 pointer-events-none" size={20} />
               </div>
@@ -272,8 +317,9 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
                   type="checkbox"
                   checked={pregunta.requerida}
                   onChange={(e) => updatePregunta(pregunta.id, 'requerida', e.target.checked)}
-                  className="w-5 h-5 text-[#FEB703] bg-white border-2 border-[#FEB703] rounded focus:ring-[#FEB703] focus:ring-2"
+                  className="w-5 h-5 appearance-none bg-white border border-blue-900 rounded-sm checked:bg-white checked:border-[#FEB703] checked:before:content-['✔'] checked:before:text-[#FEB703] checked:before:text-xs checked:before:block checked:before:text-center checked:before:leading-5"
                 />
+
                 <span className="text-sm font-medium">Pregunta requerida</span>
               </label>
             </div>
@@ -334,7 +380,6 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
     );
   };
 
-  // Función para renderizar la vista previa de una pregunta
   const renderPreguntaPreview = (pregunta, index) => {
     if (!pregunta.texto.trim()) return null;
 
@@ -433,9 +478,140 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
     );
   };
 
+  const renderFormPreview = () => {
+    if (saveError) {
+      return (
+        <div className="p-6 rounded-xl shadow-lg bg-white border border-red-200">
+          <div className="flex items-center gap-2 mb-6">
+            <Eye size={24} className="text-red-600" />
+            <h2 className="text-xl font-bold text-gray-800">Error en la Vista Previa</h2>
+          </div>
+          <p className="text-red-600 mb-6">{saveError}</p>
+          <div className="flex justify-end gap-2">
+            <button
+              onClick={closePreview}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              <ArrowLeft size={18} className="inline mr-1" />
+              Volver a Editar
+            </button>
+            <button
+              onClick={resetForm}
+              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+            >
+              <Plus size={18} className="inline mr-1" />
+              Crear Otro Formulario
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-6 rounded-xl shadow-lg bg-white border border-gray-200">
+        <div className="flex items-center gap-2 mb-6">
+          <Eye size={24} className="text-blue-600" />
+          <h2 className="text-xl font-bold text-gray-800">Vista Previa del Formulario</h2>
+        </div>
+
+        <div className="mb-8 pb-6 border-b border-gray-200">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            {formulario.titulo || 'Título del formulario'}
+          </h1>
+          {formulario.descripcion && (
+            <p className="text-gray-600 mb-4">{formulario.descripcion}</p>
+          )}
+          <div className="flex gap-4 text-sm text-gray-500">
+            {getEmpresaSeleccionada() && (
+              <span className="flex items-center gap-1">
+                <Building2 size={16} />
+                {getEmpresaSeleccionada().nombre}
+              </span>
+            )}
+            {getAreaSeleccionada() && (
+              <span className="flex items-center gap-1">
+                <Users size={16} />
+                {getAreaSeleccionada().nombre}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {preguntas.filter((p) => p.texto.trim()).map((pregunta, index) =>
+            renderPreguntaPreview(pregunta, index)
+          )}
+
+          {preguntas.filter((p) => p.texto.trim()).length === 0 && (
+            <div className="text-center py-8 text-gray-500">
+              <Eye size={48} className="mx-auto mb-2 opacity-50" />
+              <p>No hay preguntas para mostrar</p>
+            </div>
+          )}
+        </div>
+
+        {preguntas.filter((p) => p.texto.trim()).length > 0 && (
+          <div className="flex justify-center mt-8 pt-6 border-t border-gray-200">
+            <button
+              disabled
+              className="px-6 py-3 !bg-blue-600 text-white rounded-lg font-semibold opacity-50 cursor-not-allowed"
+            >
+              Enviar Respuestas
+            </button>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 mt-6">
+          <button
+            onClick={handleConfirmForm}
+            disabled={isSaving}
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSaving ? (
+              <>
+                <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full inline mr-1"></div>
+                Guardando...
+              </>
+            ) : (
+              <>
+                <Save size={18} className="inline mr-1" />
+                Confirmar Formulario
+              </>
+            )}
+          </button>
+          <button
+            onClick={closePreview}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <ArrowLeft size={18} className="inline mr-1" />
+            Volver a Editar
+          </button>
+          <button
+            onClick={resetForm}
+            className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+          >
+            <Plus size={18} className="inline mr-1" />
+            Crear Otro Formulario
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  if (loading) {
+    return <div className="text-center py-8 text-white">Cargando empresas...</div>;
+  }
+
+  if (error) {
+    return <div className="text-center py-8 text-red-400">{error}</div>;
+  }
+
+  if (showPreview) {
+    return renderFormPreview();
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Información del Formulario */}
       <div className="p-6 rounded-xl shadow-lg bg-white/10 backdrop-blur-lg border border-white/30">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-white">
           <FileText size={24} className='text-[#FEB703]' />
@@ -481,8 +657,8 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
                   className="w-full p-3 rounded-xl bg-white text-gray-800 border-2 border-[#FEB703] focus:border-[#FB8600] focus:outline-none transition-colors appearance-none pr-10"
                 >
                   <option value="">Selecciona una empresa</option>
-                  {empresasData.map(empresa => (
-                    <option key={empresa.id} value={empresa.id}>
+                  {empresas.map((empresa) => (
+                    <option key={empresa.id_empresa} value={empresa.id_empresa}>
                       {empresa.nombre}
                     </option>
                   ))}
@@ -505,8 +681,8 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
                   <option value="">
                     {formulario.empresaId ? 'Selecciona un área' : 'Primero selecciona una empresa'}
                   </option>
-                  {getAreasDisponibles().map(area => (
-                    <option key={area.id} value={area.id}>
+                  {getAreasDisponibles().map((area) => (
+                    <option key={area.id_area} value={area.id_area}>
                       {area.nombre}
                     </option>
                   ))}
@@ -518,7 +694,6 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
         </div>
       </div>
 
-      {/* Preguntas del Formulario */}
       <div className="rounded-xl shadow-lg bg-white/10 backdrop-blur-lg border border-white/30">
         <div className="flex items-center justify-between p-6">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
@@ -551,45 +726,38 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
         </div>
       </div>
 
-      {/* Botón de Guardar */}
       <div className="p-6 rounded-xl shadow-lg bg-gradient-to-r from-blue-500 to-purple-500">
         <div className="flex items-center justify-between">
           <div className="text-white">
-            <h3 className="text-lg font-semibold">¿Listo para crear el formulario?</h3>
+            <h3 className="text-lg font-semibold">¿Listo para previsualizar el formulario?</h3>
             <p className="text-white/80 text-sm">
               {formulario.titulo ? `"${formulario.titulo}"` : 'Formulario'} • {preguntas.length} pregunta{preguntas.length !== 1 ? 's' : ''}
-              {formulario.empresaId && ` • ${getEmpresaSeleccionada()?.nombre}`}
+              {getEmpresaSeleccionada() ? ` • ${getEmpresaSeleccionada().nombre}` : ''}
             </p>
           </div>
           <button
-            onClick={handleSaveForm}
-            disabled={isSaving || !formulario.titulo.trim() || !formulario.empresaId || !formulario.areaId || preguntas.length === 0}
+            onClick={handleShowPreview}
+            disabled={
+              !formulario.titulo?.trim() ||
+              !formulario.empresaId ||
+              !formulario.areaId ||
+              preguntas.length === 0
+            }
             className="flex items-center gap-2 px-6 py-3 !bg-white text-blue-600 !rounded-xl font-semibold hover:!bg-gray-100 !transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isSaving ? (
-              <>
-                <div className="animate-spin h-4 w-4 border-2 border-blue-600 border-t-transparent rounded-full"></div>
-                Guardando...
-              </>
-            ) : (
-              <>
-                <Save size={16} />
-                Crear Formulario
-              </>
-            )}
+            <Eye size={16} />
+            Vista Previa del Formulario
           </button>
         </div>
       </div>
 
-      {/* Vista Previa del Formulario */}
-      {(formulario.titulo.trim() || preguntas.length > 0) && (
+      {(formulario.titulo?.trim() || preguntas.length > 0) && (
         <div className="p-6 rounded-xl shadow-lg bg-white border border-gray-200">
           <div className="flex items-center gap-2 mb-6">
             <Eye size={24} className="text-blue-600" />
             <h2 className="text-xl font-bold text-gray-800">Vista Previa del Formulario</h2>
           </div>
 
-          {/* Header del formulario en preview */}
           <div className="mb-8 pb-6 border-b border-gray-200">
             <h1 className="text-2xl font-bold text-gray-900 mb-2">
               {formulario.titulo || 'Título del formulario'}
@@ -613,13 +781,12 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
             </div>
           </div>
 
-          {/* Preguntas en preview */}
           <div className="space-y-6">
-            {preguntas.filter(p => p.texto.trim()).map((pregunta, index) =>
+            {preguntas.filter((p) => p.texto.trim()).map((pregunta, index) =>
               renderPreguntaPreview(pregunta, index)
             )}
 
-            {preguntas.filter(p => p.texto.trim()).length === 0 && (
+            {preguntas.filter((p) => p.texto.trim()).length === 0 && (
               <div className="text-center py-8 text-gray-500">
                 <Eye size={48} className="mx-auto mb-2 opacity-50" />
                 <p>Las preguntas aparecerán aquí cuando las agregues</p>
@@ -627,8 +794,7 @@ const GeneradorForms = forwardRef(({ onSaveForm }, ref) => {
             )}
           </div>
 
-          {/* Botón ficticio de envío en preview */}
-          {preguntas.filter(p => p.texto.trim()).length > 0 && (
+          {preguntas.filter((p) => p.texto.trim()).length > 0 && (
             <div className="flex justify-center mt-8 pt-6 border-t border-gray-200">
               <button
                 disabled
